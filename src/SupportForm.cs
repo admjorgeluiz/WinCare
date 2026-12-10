@@ -46,7 +46,21 @@ namespace OtimizadorWindows
 
         private string PcsFilePath
         {
-            get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "remote_pcs.txt"); }
+            get
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WinCare");
+                try { Directory.CreateDirectory(dir); } catch { }
+                string appDataFile = Path.Combine(dir, "remote_pcs.txt");
+                if (!File.Exists(appDataFile))
+                {
+                    string legacy = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "remote_pcs.txt");
+                    if (File.Exists(legacy))
+                    {
+                        try { File.Copy(legacy, appDataFile, false); } catch { }
+                    }
+                }
+                return appDataFile;
+            }
         }
 
         public SupportForm()
@@ -144,7 +158,7 @@ namespace OtimizadorWindows
             txtPort = AddField(addCard, "Porta", RemoteProtocol.DefaultPort.ToString(), 489, 68);
             txtToken = AddField(addCard, "Token do PC", "", 567, 165);
 
-            var btnAdd = MakeBtn("Adicionar PC", AccentGreen, 145, "\uE710");
+            var btnAdd = MakeBtn("Adicionar PC", AccentGreen, 165, "\uE710");
             btnAdd.Location = new Point(744, 31);
             btnAdd.Click += OnAddPcClick;
             addCard.Controls.Add(btnAdd);
@@ -155,20 +169,20 @@ namespace OtimizadorWindows
             btnConnect.Location = new Point(0, 10);
             btnConnect.Click += OnConnectScreenClick;
 
-            var btnXray = MakeBtn("Raio-X Remoto", AccentOrange, 160, "\uE9D9");
+            var btnXray = MakeBtn("Raio-X Remoto", AccentOrange, 180, "\uE9D9");
             btnXray.Location = new Point(180, 10);
             btnXray.Click += delegate { RunRemoteDiagnostic(RemoteMsgType.RequestXray, "Raio-X"); };
 
-            var btnTemp = MakeBtn("Temperaturas", AccentGreen, 155, "\uE9CA");
-            btnTemp.Location = new Point(350, 10);
+            var btnTemp = MakeBtn("Temperaturas", AccentGreen, 160, "\uE9CA");
+            btnTemp.Location = new Point(370, 10);
             btnTemp.Click += delegate { RunRemoteDiagnostic(RemoteMsgType.RequestTemp, "Temperaturas"); };
 
-            var btnPing = MakeBtn("Testar Online", Color.FromArgb(99, 102, 241), 150, "\uE72C");
-            btnPing.Location = new Point(515, 10);
+            var btnPing = MakeBtn("Testar Online", Color.FromArgb(99, 102, 241), 155, "\uE72C");
+            btnPing.Location = new Point(540, 10);
             btnPing.Click += delegate { TestAllOnlineAsync(true); };
 
-            var btnRemove = MakeBtn("Remover", AccentRed, 120, "\uE74D");
-            btnRemove.Location = new Point(675, 10);
+            var btnRemove = MakeBtn("Remover", AccentRed, 125, "\uE74D");
+            btnRemove.Location = new Point(705, 10);
             btnRemove.Click += OnRemovePcClick;
 
             bar.Controls.Add(btnConnect);

@@ -12,6 +12,7 @@ $outSupport = Join-Path $outSupportDir "WinCareSuporte.exe"
 Write-Host "Compilando WinCare (Versao Usuario)..." -ForegroundColor Cyan
 & $csc /nologo /target:winexe /optimize+ `
     /out:$outClient `
+    /win32icon:"$srcDir\wincare.ico" `
     /win32manifest:"$srcDir\app.manifest" `
     /r:System.dll `
     /r:System.Drawing.dll `
@@ -38,6 +39,7 @@ Copy-Item "$libDir\LibreHardwareMonitorLib.dll", "$libDir\HidSharp.dll" -Destina
 Write-Host "Compilando WinCare Suporte (Versao Tecnico)..." -ForegroundColor Cyan
 & $csc /nologo /target:winexe /optimize+ `
     /out:$outSupport `
+    /win32icon:"$srcDir\wincare.ico" `
     /r:System.dll `
     /r:System.Drawing.dll `
     /r:System.Windows.Forms.dll `

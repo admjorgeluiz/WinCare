@@ -1,0 +1,57 @@
+$csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$srcDir = Join-Path $PSScriptRoot "src"
+$libDir = Join-Path $PSScriptRoot "lib"
+$outUserDir = Join-Path $PSScriptRoot "dist\WinCare-Usuario"
+$outSupportDir = Join-Path $PSScriptRoot "dist\WinCare-Suporte"
+
+New-Item -ItemType Directory -Force -Path $outUserDir, $outSupportDir | Out-Null
+
+$outClient = Join-Path $outUserDir "WinCare.exe"
+$outSupport = Join-Path $outSupportDir "WinCareSuporte.exe"
+
+Write-Host "Compilando WinCare (Versao Usuario)..." -ForegroundColor Cyan
+& $csc /nologo /target:winexe /optimize+ `
+    /out:$outClient `
+    /win32manifest:"$srcDir\app.manifest" `
+    /r:System.dll `
+    /r:System.Drawing.dll `
+    /r:System.Windows.Forms.dll `
+    /r:System.Management.dll `
+    /r:System.ServiceProcess.dll `
+    /r:"$libDir\LibreHardwareMonitorLib.dll" `
+    "$srcDir\AssemblyInfo.cs" `
+    "$srcDir\AutoUpdater.cs" `
+    "$srcDir\Program.cs" `
+    "$srcDir\ModernControls.cs" `
+    "$srcDir\SystemHelper.cs" `
+    "$srcDir\RemoteProtocol.cs" `
+    "$srcDir\RemoteAgentServer.cs" `
+    "$srcDir\MainForm.cs"
+
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Falha na compilacao do WinCare (codigo $LASTEXITCODE)" -ForegroundColor Red
+    exit $LASTEXITCODE
+}
+
+Copy-Item "$libDir\LibreHardwareMonitorLib.dll", "$libDir\HidSharp.dll" -Destination $outUserDir -Force
+
+Write-Host "Compilando WinCare Suporte (Versao Tecnico)..." -ForegroundColor Cyan
+& $csc /nologo /target:winexe /optimize+ `
+    /out:$outSupport `
+    /r:System.dll `
+    /r:System.Drawing.dll `
+    /r:System.Windows.Forms.dll `
+    "$srcDir\AssemblyInfo.cs" `
+    "$srcDir\AutoUpdater.cs" `
+    "$srcDir\SupportProgram.cs" `
+    "$srcDir\ModernControls.cs" `
+    "$srcDir\RemoteProtocol.cs" `
+    "$srcDir\SupportForm.cs"
+
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "Compilados com sucesso!" -ForegroundColor Green
+    Get-Item $outClient, $outSupport | Select-Object FullName, Length, LastWriteTime
+} else {
+    Write-Host "Falha na compilacao do WinCare Suporte (codigo $LASTEXITCODE)" -ForegroundColor Red
+    exit $LASTEXITCODE
+}

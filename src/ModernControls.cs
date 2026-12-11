@@ -147,6 +147,10 @@ namespace OtimizadorWindows
             inner.GotFocus += delegate { isFocused = true; Invalidate(); };
             inner.LostFocus += delegate { isFocused = false; Invalidate(); };
             Controls.Add(inner);
+            Cursor = Cursors.IBeam;
+            Click += delegate { inner.Focus(); };
+            MouseDown += delegate { inner.Focus(); };
+            GotFocus += delegate { inner.Focus(); };
             Resize += delegate { inner.Width = Math.Max(20, Width - 20); inner.Top = (Height - inner.Height) / 2; };
         }
 

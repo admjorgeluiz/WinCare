@@ -5,5 +5,5 @@ using System.Reflection;
 [assembly: AssemblyCompany("WinCare Open Source")]
 [assembly: AssemblyProduct("WinCare")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Jorge Luiz - MIT License")]
-[assembly: AssemblyVersion("0.3.0.0")]
-[assembly: AssemblyFileVersion("0.3.0.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyFileVersion("0.4.0.0")]

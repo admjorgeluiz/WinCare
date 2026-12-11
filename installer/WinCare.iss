@@ -2,7 +2,7 @@
 ; Permite escolher durante a instalacao: Versao Usuario Padrao ou Versao Suporte
 
 #define MyAppName "WinCare"
-#define MyAppVersion "0.3.0"
+#define MyAppVersion "0.4.0"
 #define MyAppPublisher "WinCare Open Source"
 #define MyAppURL "https://github.com/admjorgeluiz/WinCare"
 
@@ -46,6 +46,7 @@ Name: "desktopicon"; Description: "Criar atalho na Area de Trabalho"; GroupDescr
 
 [Files]
 Source: "..\dist\WinCare-Usuario\WinCare.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: usuario
+Source: "..\dist\WinCare-Usuario\WinCareService.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: usuario
 Source: "..\dist\WinCare-Usuario\LibreHardwareMonitorLib.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: usuario
 Source: "..\dist\WinCare-Usuario\HidSharp.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: usuario
 Source: "..\dist\WinCare-Suporte\WinCareSuporte.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: suporte
@@ -57,11 +58,13 @@ Name: "{autodesktop}\WinCare"; Filename: "{app}\WinCare.exe"; Tasks: desktopicon
 Name: "{autodesktop}\WinCare Suporte"; Filename: "{app}\WinCareSuporte.exe"; Tasks: desktopicon; Components: suporte
 
 [Run]
-; Ativa automaticamente (sem interacao do usuario): Tarefa em 2o plano + Firewall + Tailscale Unattended
-Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""$a = New-ScheduledTaskAction -Execute '{app}\WinCare.exe' -Argument '--background'; $t = New-ScheduledTaskTrigger -AtLogOn; $p = New-ScheduledTaskPrincipal -GroupId 'BUILTIN\Users' -RunLevel Highest; $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0); Register-ScheduledTask -TaskName 'WinCare_Agente' -Action $a -Trigger $t -Principal $p -Settings $s -Force; netsh advfirewall firewall add rule name='WinCare_Remoto' dir=in action=allow protocol=TCP localport=54890 remoteip=100.64.0.0/10 | Out-Null; sc.exe config Tailscale start= auto | Out-Null; if (Test-Path 'C:\Program Files\Tailscale\tailscale.exe') {{ & 'C:\Program Files\Tailscale\tailscale.exe' set --unattended }"""; Flags: runhidden; Components: usuario
+; Instala e inicia o servico SYSTEM (funciona na Tela de Bloqueio e UAC) + Firewall Tailscale + Tailscale Unattended
+Filename: "powershell.exe"; Parameters: "-NoProfile -WindowStyle Hidden -Command ""sc.exe stop WinCareService | Out-Null; sc.exe delete WinCareService | Out-Null; Start-Sleep -Seconds 1; sc.exe create WinCareService binPath= '\""{app}\WinCareService.exe\""' start= auto DisplayName= 'WinCare Remote Agent' | Out-Null; sc.exe failure WinCareService reset= 86400 actions= restart/5000/restart/5000/restart/5000 | Out-Null; sc.exe start WinCareService | Out-Null; schtasks.exe /delete /tn 'WinCare_Agente' /f 2>$null | Out-Null; netsh advfirewall firewall delete rule name='WinCare_Remoto' 2>$null | Out-Null; netsh advfirewall firewall add rule name='WinCare_Remoto' dir=in action=allow protocol=TCP localport=54890 remoteip=100.64.0.0/10 | Out-Null; sc.exe config Tailscale start= auto | Out-Null; if (Test-Path 'C:\Program Files\Tailscale\tailscale.exe') {{ & 'C:\Program Files\Tailscale\tailscale.exe' set --unattended }"""; Flags: runhidden; Components: usuario
 Filename: "{app}\WinCare.exe"; Description: "Abrir WinCare"; Flags: nowait postinstall skipifsilent shellexec; Components: usuario
 Filename: "{app}\WinCareSuporte.exe"; Description: "Abrir WinCare Suporte"; Flags: nowait postinstall skipifsilent shellexec; Components: suporte
 
 [UninstallRun]
+Filename: "sc.exe"; Parameters: "stop WinCareService"; Flags: runhidden
+Filename: "sc.exe"; Parameters: "delete WinCareService"; Flags: runhidden
 Filename: "schtasks.exe"; Parameters: "/delete /tn ""WinCare_Agente"" /f"; Flags: runhidden
 Filename: "netsh.exe"; Parameters: "advfirewall firewall delete rule name=""WinCare_Remoto"""; Flags: runhidden

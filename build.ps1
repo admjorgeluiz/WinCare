@@ -7,6 +7,7 @@ $outSupportDir = Join-Path $PSScriptRoot "dist\WinCare-Suporte"
 New-Item -ItemType Directory -Force -Path $outUserDir, $outSupportDir | Out-Null
 
 $outClient = Join-Path $outUserDir "WinCare.exe"
+$outService = Join-Path $outUserDir "WinCareService.exe"
 $outSupport = Join-Path $outSupportDir "WinCareSuporte.exe"
 
 Write-Host "Compilando WinCare (Versao Usuario)..." -ForegroundColor Cyan
@@ -35,6 +36,19 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Copy-Item "$libDir\LibreHardwareMonitorLib.dll", "$libDir\HidSharp.dll" -Destination $outUserDir -Force
+
+Write-Host "Compilando WinCareService (Servico SYSTEM para Tela de Bloqueio/UAC)..." -ForegroundColor Cyan
+& $csc /nologo /target:exe /optimize+ `
+    /out:$outService `
+    /r:System.dll `
+    /r:System.ServiceProcess.dll `
+    "$srcDir\AssemblyInfo.cs" `
+    "$srcDir\WinCareService.cs"
+
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Falha na compilacao do WinCareService (codigo $LASTEXITCODE)" -ForegroundColor Red
+    exit $LASTEXITCODE
+}
 
 Write-Host "Compilando WinCare Suporte (Versao Tecnico)..." -ForegroundColor Cyan
 & $csc /nologo /target:winexe /optimize+ `

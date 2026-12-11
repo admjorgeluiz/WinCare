@@ -125,7 +125,7 @@ namespace OtimizadorWindows
         private void SetupTrayIcon()
         {
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Abrir Otimizador Windows", null, delegate
+            menu.Items.Add("Abrir WinCare", null, delegate
             {
                 ShowInTaskbar = true;
                 Show();
@@ -141,7 +141,7 @@ namespace OtimizadorWindows
             trayIcon = new NotifyIcon
             {
                 Icon = Icon,
-                Text = "Otimizador Windows (Agente Remoto Ativo)",
+                Text = "WinCare (Agente Remoto Ativo)",
                 ContextMenuStrip = menu,
                 Visible = true
             };
@@ -1530,6 +1530,18 @@ namespace OtimizadorWindows
             page.Controls.Add(header);
         }
 
+        private bool IsWinCareServiceRunning()
+        {
+            try
+            {
+                using (var sc = new System.ServiceProcess.ServiceController("WinCareService"))
+                {
+                    return sc.Status == System.ServiceProcess.ServiceControllerStatus.Running;
+                }
+            }
+            catch { return false; }
+        }
+
         private void StartRemoteAgentAuto()
         {
             int port;
@@ -1539,24 +1551,33 @@ namespace OtimizadorWindows
             var ips = RemoteAgentServer.GetLocalAndVpnIps();
             lblAgentIps.Text = "IPs desta maquina: " + (ips.Count > 0 ? string.Join("  |  ", ips.ToArray()) : "Nenhum IP encontrado");
 
+            if (IsWinCareServiceRunning())
+            {
+                SetAgentBadge(true, port, true);
+                AppendLog(txtAgentLog, string.Format("[Servico SYSTEM] WinCareService ativo na porta {0} (suporte a Tela de Bloqueio e UAC).", port));
+                return;
+            }
+
             remoteAgent = new RemoteAgentServer();
             remoteAgent.OnLog = delegate(string msg) { AppendLog(txtAgentLog, msg); };
 
             if (remoteAgent.Start(port, token))
             {
-                SetAgentBadge(true, port);
+                SetAgentBadge(true, port, false);
             }
             else
             {
-                SetAgentBadge(false, port);
+                SetAgentBadge(false, port, false);
             }
         }
 
-        private void SetAgentBadge(bool online, int port)
+        private void SetAgentBadge(bool online, int port, bool viaService)
         {
             if (online)
             {
-                badgeAgentStatus.Text = string.Format("● ONLINE • PORTA {0} (ACEITE AUTO)", port);
+                badgeAgentStatus.Text = viaService
+                    ? string.Format("● ONLINE (SYSTEM) • PORTA {0}", port)
+                    : string.Format("● ONLINE • PORTA {0} (ACEITE AUTO)", port);
                 badgeAgentStatus.FillColor = Color.FromArgb(20, 48, 38);
                 badgeAgentStatus.BorderColor = AccentGreen;
                 badgeAgentStatus.ForeColor = Color.FromArgb(74, 222, 128);
@@ -1587,6 +1608,23 @@ namespace OtimizadorWindows
             }
 
             RemoteConfig.Save(port, token);
+
+            if (IsWinCareServiceRunning())
+            {
+                AppendLog(txtAgentLog, "[Servico SYSTEM] Reiniciando WinCareService com as novas configuracoes...");
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    SystemHelper.RunCommandCapture("net.exe", "stop WinCareService");
+                    SystemHelper.RunCommandCapture("net.exe", "start WinCareService");
+                    BeginInvoke((Action)delegate
+                    {
+                        SetAgentBadge(IsWinCareServiceRunning(), port, true);
+                        AppendLog(txtAgentLog, "[Servico SYSTEM] WinCareService reiniciado na porta " + port + ".");
+                    });
+                });
+                return;
+            }
+
             if (remoteAgent == null)
             {
                 remoteAgent = new RemoteAgentServer();
@@ -1595,11 +1633,11 @@ namespace OtimizadorWindows
 
             if (remoteAgent.Start(port, token))
             {
-                SetAgentBadge(true, port);
+                SetAgentBadge(true, port, false);
             }
             else
             {
-                SetAgentBadge(false, port);
+                SetAgentBadge(false, port, false);
             }
         }
 

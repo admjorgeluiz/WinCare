@@ -1,6 +1,6 @@
 # WinCare
 
-![Version](https://img.shields.io/badge/version-0.3.0--beta-38bdf8?style=flat-square)
+![Version](https://img.shields.io/badge/version-0.4.0--beta-38bdf8?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011%20(x64)-0078d4?style=flat-square)
 ![Framework](https://img.shields.io/badge/.NET%20Framework-4.x%20(Nativo)-512bd4?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)

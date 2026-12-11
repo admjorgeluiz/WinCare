@@ -24,6 +24,31 @@ namespace OtimizadorWindows
         [DllImport("user32.dll")]
         private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetThreadDesktop(IntPtr hDesktop);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool CloseDesktop(IntPtr hDesktop);
+
+        private const uint MAXIMUM_ALLOWED = 0x02000000;
+
+        private static IntPtr SwitchToInputDesktop()
+        {
+            try
+            {
+                IntPtr hDesk = OpenInputDesktop(0, false, MAXIMUM_ALLOWED);
+                if (hDesk != IntPtr.Zero)
+                {
+                    SetThreadDesktop(hDesk);
+                }
+                return hDesk;
+            }
+            catch { return IntPtr.Zero; }
+        }
+
         private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
         private const uint MOUSEEVENTF_LEFTUP = 0x0004;
         private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
@@ -198,65 +223,89 @@ namespace OtimizadorWindows
 
         private byte[] CaptureScreenJpeg(int quality)
         {
-            Rectangle bounds = Screen.PrimaryScreen.Bounds;
-            int w = bounds.Width;
-            int h = bounds.Height;
-
-            using (var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb))
-            using (var g = Graphics.FromImage(bmp))
+            IntPtr hDesk = SwitchToInputDesktop();
+            try
             {
-                g.CopyFromScreen(bounds.X, bounds.Y, 0, 0, bounds.Size, CopyPixelOperation.SourceCopy);
+                Rectangle bounds = Screen.PrimaryScreen.Bounds;
+                int w = bounds.Width;
+                int h = bounds.Height;
 
-                using (var ms = new MemoryStream())
+                using (var bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb))
+                using (var g = Graphics.FromImage(bmp))
                 {
-                    // Header: 4 bytes width + 4 bytes height
-                    ms.Write(BitConverter.GetBytes(w), 0, 4);
-                    ms.Write(BitConverter.GetBytes(h), 0, 4);
+                    g.CopyFromScreen(bounds.X, bounds.Y, 0, 0, bounds.Size, CopyPixelOperation.SourceCopy);
 
-                    if (jpegCodec != null)
+                    using (var ms = new MemoryStream())
                     {
-                        using (var ep = new EncoderParameters(1))
+                        // Header: 4 bytes width + 4 bytes height
+                        ms.Write(BitConverter.GetBytes(w), 0, 4);
+                        ms.Write(BitConverter.GetBytes(h), 0, 4);
+
+                        if (jpegCodec != null)
                         {
-                            ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
-                            bmp.Save(ms, jpegCodec, ep);
+                            using (var ep = new EncoderParameters(1))
+                            {
+                                ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
+                                bmp.Save(ms, jpegCodec, ep);
+                            }
                         }
+                        else
+                        {
+                            bmp.Save(ms, ImageFormat.Jpeg);
+                        }
+                        return ms.ToArray();
                     }
-                    else
-                    {
-                        bmp.Save(ms, ImageFormat.Jpeg);
-                    }
-                    return ms.ToArray();
                 }
+            }
+            finally
+            {
+                if (hDesk != IntPtr.Zero) CloseDesktop(hDesk);
             }
         }
 
         private void HandleMouse(byte[] p)
         {
             if (p == null || p.Length < 13) return;
-            byte action = p[0];
-            int x = BitConverter.ToInt32(p, 1);
-            int y = BitConverter.ToInt32(p, 5);
-            int delta = BitConverter.ToInt32(p, 9);
-
-            SetCursorPos(x, y);
-            switch (action)
+            IntPtr hDesk = SwitchToInputDesktop();
+            try
             {
-                case 1: mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero); break;
-                case 2: mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero); break;
-                case 3: mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, UIntPtr.Zero); break;
-                case 4: mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, UIntPtr.Zero); break;
-                case 5: mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, UIntPtr.Zero); break;
-                case 6: mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, UIntPtr.Zero); break;
-                case 7: mouse_event(MOUSEEVENTF_WHEEL, 0, 0, delta, UIntPtr.Zero); break;
+                byte action = p[0];
+                int x = BitConverter.ToInt32(p, 1);
+                int y = BitConverter.ToInt32(p, 5);
+                int delta = BitConverter.ToInt32(p, 9);
+
+                SetCursorPos(x, y);
+                switch (action)
+                {
+                    case 1: mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero); break;
+                    case 2: mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero); break;
+                    case 3: mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, UIntPtr.Zero); break;
+                    case 4: mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, UIntPtr.Zero); break;
+                    case 5: mouse_event(MOUSEEVENTF_MIDDLEDOWN, 0, 0, 0, UIntPtr.Zero); break;
+                    case 6: mouse_event(MOUSEEVENTF_MIDDLEUP, 0, 0, 0, UIntPtr.Zero); break;
+                    case 7: mouse_event(MOUSEEVENTF_WHEEL, 0, 0, delta, UIntPtr.Zero); break;
+                }
+            }
+            finally
+            {
+                if (hDesk != IntPtr.Zero) CloseDesktop(hDesk);
             }
         }
 
         private void HandleKey(byte[] p)
         {
             if (p == null || p.Length < 3) return;
-            bool isDown = p[0] != 0;
-            byte vk = p[1];
-            keybd_event(vk, 0, isDown ? 0u : KEYEVENTF_KEYUP, UIntPtr.Zero);
+            IntPtr hDesk = SwitchToInputDesktop();
+            try
+            {
+                bool isDown = p[0] != 0;
+                byte vk = p[1];
+                keybd_event(vk, 0, isDown ? 0u : KEYEVENTF_KEYUP, UIntPtr.Zero);
+            }
+            finally
+            {
+                if (hDesk != IntPtr.Zero) CloseDesktop(hDesk);
+            }
         }
 
         private string BuildXrayText()

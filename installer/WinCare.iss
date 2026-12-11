@@ -49,7 +49,9 @@ Source: "..\dist\WinCare-Usuario\WinCare.exe"; DestDir: "{app}"; Flags: ignoreve
 Source: "..\dist\WinCare-Usuario\WinCareService.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: usuario
 Source: "..\dist\WinCare-Usuario\LibreHardwareMonitorLib.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: usuario
 Source: "..\dist\WinCare-Usuario\HidSharp.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: usuario
+Source: "..\dist\WinCare-Usuario\QRCoder.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: usuario
 Source: "..\dist\WinCare-Suporte\WinCareSuporte.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: suporte
+Source: "..\dist\WinCare-Suporte\QRCoder.dll"; DestDir: "{app}"; Flags: ignoreversion; Components: suporte
 
 [Icons]
 Name: "{group}\WinCare"; Filename: "{app}\WinCare.exe"; Components: usuario

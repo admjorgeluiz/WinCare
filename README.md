@@ -32,11 +32,17 @@ Projetado para ser compilado diretamente com o `csc.exe` nativo do Windows (sem 
   * Inicia silenciosamente na bandeja do sistema (`--background`) e configura o serviço do **Tailscale** em modo `unattended` + Tarefa Agendada com elevação automática.
 
 ### 2. WinCare Suporte — Versão Técnico (`WinCareSuporte.exe`)
-* **Gerenciador de Máquinas**: cadastro local (`remote_pcs.txt`) com verificação automática de status **Online / Offline** a cada 10 segundos.
-* **Controle Remoto**: visualização de tela ao vivo com controle de mouse, teclado e seletor de qualidade (`Rápido`, `Balanceado`, `Alta`) trafegando sobre sua VPN privada (Tailscale ou WireGuard).
-* **Diagnóstico Silencioso**: puxa **Raio-X Remoto** e **Temperaturas em tempo real** sem abrir janelas nem interromper quem está usando o computador remoto.
+* **Gerenciador de Máquinas**: cadastro persistente em `%AppData%\WinCare\remote_pcs.txt` com verificação automática de status **Online / Offline** a cada 10 segundos.
+* **Controle Remoto**: visualização de tela ao vivo com controle de mouse, teclado (inclusive na **Tela de Bloqueio / UAC** via `WinCareService`) e seletor de qualidade (`Rápido`, `Balanceado`, `Alta`) sobre Tailscale ou WireGuard.
+* **Diagnóstico Silencioso**: puxa **Raio-X Remoto** e **Temperaturas em tempo real** sem interromper quem está usando o computador remoto.
+* **Exportação por QR Code**: gera um QR Code com toda a lista de PCs para importar instantaneamente no app mobile.
 
-### 3. Auto-Update Integrado
+### 3. WinCare Suporte Mobile — Android (`mobile/`)
+* App nativo em **Flutter** compatível com o mesmo protocolo binário TCP do WinCare.
+* **Leitor de QR Code integrado**: aponte a câmera para o QR Code do `WinCare` ou `WinCare Suporte` para parear/importar todos os PCs em segundos.
+* Controle remoto touch, diagnóstico remoto (Raio-X e Temperaturas), grupos por local e envio de texto Unicode.
+
+### 4. Auto-Update Integrado
 * Ambas as versões verificam automaticamente novas releases em [GitHub Releases](https://github.com/admjorgeluiz/WinCare/releases) e oferecem atualização em 1 clique.
 
 ---

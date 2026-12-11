@@ -21,10 +21,12 @@ Write-Host "Compilando WinCare (Versao Usuario)..." -ForegroundColor Cyan
     /r:System.Management.dll `
     /r:System.ServiceProcess.dll `
     /r:"$libDir\LibreHardwareMonitorLib.dll" `
+    /r:"$libDir\QRCoder.dll" `
     "$srcDir\AssemblyInfo.cs" `
     "$srcDir\AutoUpdater.cs" `
     "$srcDir\Program.cs" `
     "$srcDir\ModernControls.cs" `
+    "$srcDir\QrDialog.cs" `
     "$srcDir\SystemHelper.cs" `
     "$srcDir\RemoteProtocol.cs" `
     "$srcDir\RemoteAgentServer.cs" `
@@ -35,7 +37,8 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-Copy-Item "$libDir\LibreHardwareMonitorLib.dll", "$libDir\HidSharp.dll" -Destination $outUserDir -Force
+Copy-Item "$libDir\LibreHardwareMonitorLib.dll", "$libDir\HidSharp.dll", "$libDir\QRCoder.dll" -Destination $outUserDir -Force
+Copy-Item "$libDir\QRCoder.dll" -Destination $outSupportDir -Force
 
 Write-Host "Compilando WinCareService (Servico SYSTEM para Tela de Bloqueio/UAC)..." -ForegroundColor Cyan
 & $csc /nologo /target:exe /optimize+ `
@@ -57,10 +60,12 @@ Write-Host "Compilando WinCare Suporte (Versao Tecnico)..." -ForegroundColor Cya
     /r:System.dll `
     /r:System.Drawing.dll `
     /r:System.Windows.Forms.dll `
+    /r:"$libDir\QRCoder.dll" `
     "$srcDir\AssemblyInfo.cs" `
     "$srcDir\AutoUpdater.cs" `
     "$srcDir\SupportProgram.cs" `
     "$srcDir\ModernControls.cs" `
+    "$srcDir\QrDialog.cs" `
     "$srcDir\RemoteProtocol.cs" `
     "$srcDir\SupportForm.cs"
 

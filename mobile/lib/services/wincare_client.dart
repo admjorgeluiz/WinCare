@@ -13,10 +13,14 @@ class RemoteMsgType {
   static const int frameData = 11;
   static const int mouseEvent = 12;
   static const int keyEvent = 13;
+  static const int sendText = 14;
   static const int requestXray = 20;
   static const int xrayData = 21;
   static const int requestTemp = 22;
   static const int tempData = 23;
+  static const int requestCleanTemp = 24;
+  static const int commandResult = 25;
+  static const int requestReboot = 26;
 }
 
 class RemoteMessage {
@@ -213,6 +217,11 @@ class WinCareClient {
     sendKey(vk, false);
   }
 
+  void sendUnicodeText(String text) {
+    if (text.isEmpty) return;
+    sendText(RemoteMsgType.sendText, text);
+  }
+
   Future<String> requestXray() async {
     sendMessage(RemoteMsgType.requestXray, Uint8List(0));
     final msg = await readMessage(timeout: const Duration(seconds: 20));
@@ -222,6 +231,18 @@ class WinCareClient {
   Future<String> requestTemp() async {
     sendMessage(RemoteMsgType.requestTemp, Uint8List(0));
     final msg = await readMessage(timeout: const Duration(seconds: 15));
+    return msg.text;
+  }
+
+  Future<String> requestCleanTemp() async {
+    sendMessage(RemoteMsgType.requestCleanTemp, Uint8List(0));
+    final msg = await readMessage(timeout: const Duration(seconds: 30));
+    return msg.text;
+  }
+
+  Future<String> requestReboot() async {
+    sendMessage(RemoteMsgType.requestReboot, Uint8List(0));
+    final msg = await readMessage(timeout: const Duration(seconds: 10));
     return msg.text;
   }
 

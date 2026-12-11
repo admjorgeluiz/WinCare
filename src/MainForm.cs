@@ -1484,6 +1484,37 @@ namespace OtimizadorWindows
                 catch { }
             };
 
+            var btnCopyPair = MakeBtn("QR Code Celular", Color.FromArgb(99, 102, 241), 185, "\uED14");
+            btnCopyPair.Location = new Point(583, 89);
+            btnCopyPair.Size = new Size(185, 34);
+            btnCopyPair.Click += delegate
+            {
+                try
+                {
+                    string ip = "";
+                    foreach (string item in RemoteAgentServer.GetLocalAndVpnIps())
+                    {
+                        if (item.IndexOf("Tailscale", StringComparison.OrdinalIgnoreCase) >= 0 || item.StartsWith("100."))
+                        {
+                            ip = item.Split(' ')[0];
+                            break;
+                        }
+                    }
+                    if (string.IsNullOrEmpty(ip))
+                    {
+                        var all = RemoteAgentServer.GetLocalAndVpnIps();
+                        if (all.Count > 0) ip = all[0].Split(' ')[0];
+                    }
+                    int p;
+                    if (!int.TryParse(txtAgentPort.Text.Trim(), out p)) p = RemoteProtocol.DefaultPort;
+                    string json = string.Format(
+                        "{{\"name\":\"{0}\",\"group\":\"Geral\",\"host\":\"{1}\",\"port\":{2},\"token\":\"{3}\"}}",
+                        Environment.MachineName.Replace("\"", ""), ip, p, txtAgentToken.Text.Trim().Replace("\"", ""));
+                    QrHelper.ShowQrDialog(this, "Parear com WinCare Mobile", "Escaneie este QR Code no app WinCare Suporte (Celular)", json);
+                }
+                catch { }
+            };
+
             btnToggleAgent = MakeBtn("Reiniciar / Aplicar", Accent, 198, "\uE72C");
             btnToggleAgent.Location = new Point(16, 136);
             btnToggleAgent.Click += delegate { RestartRemoteAgentFromUi(); };
@@ -1506,6 +1537,7 @@ namespace OtimizadorWindows
             statusCard.Controls.Add(lblTok);
             statusCard.Controls.Add(txtAgentToken);
             statusCard.Controls.Add(btnCopyToken);
+            statusCard.Controls.Add(btnCopyPair);
             statusCard.Controls.Add(btnToggleAgent);
             statusCard.Controls.Add(btnAllowFw);
 

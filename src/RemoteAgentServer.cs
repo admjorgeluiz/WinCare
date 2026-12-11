@@ -33,6 +33,44 @@ namespace OtimizadorWindows
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool CloseDesktop(IntPtr hDesktop);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct INPUT
+        {
+            public uint type;
+            public INPUTUNION u;
+        }
+
+        [StructLayout(LayoutKind.Explicit)]
+        private struct INPUTUNION
+        {
+            [FieldOffset(0)] public KEYBDINPUT ki;
+            [FieldOffset(0)] public MOUSEINPUT mi;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct KEYBDINPUT
+        {
+            public ushort wVk;
+            public ushort wScan;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MOUSEINPUT
+        {
+            public int dx, dy;
+            public uint mouseData, dwFlags, time;
+            public IntPtr dwExtraInfo;
+        }
+
+        private const uint INPUT_KEYBOARD = 1;
+        private const uint KEYEVENTF_UNICODE = 0x0004;
+
         private const uint MAXIMUM_ALLOWED = 0x02000000;
 
         private static IntPtr SwitchToInputDesktop()
@@ -203,12 +241,27 @@ namespace OtimizadorWindows
                                 HandleKey(payload);
                                 break;
 
+                            case RemoteMsgType.SendText:
+                                HandleSendText(Encoding.UTF8.GetString(payload ?? new byte[0]));
+                                break;
+
                             case RemoteMsgType.RequestXray:
                                 RemoteProtocol.SendText(stream, RemoteMsgType.XrayData, BuildXrayText());
                                 break;
 
                             case RemoteMsgType.RequestTemp:
                                 RemoteProtocol.SendText(stream, RemoteMsgType.TempData, BuildTempText());
+                                break;
+
+                            case RemoteMsgType.RequestCleanTemp:
+                                string cleanRes = SystemHelper.CleanTempFolders();
+                                SystemHelper.RunCommandCapture("ipconfig.exe", "/flushdns");
+                                RemoteProtocol.SendText(stream, RemoteMsgType.CommandResult, cleanRes + "\r\nCache DNS limpo com sucesso.");
+                                break;
+
+                            case RemoteMsgType.RequestReboot:
+                                RemoteProtocol.SendText(stream, RemoteMsgType.CommandResult, "Reiniciando o PC remoto em 5 segundos...");
+                                SystemHelper.RunCommandCapture("shutdown.exe", "/r /t 5 /c \"Reiniciado remotamente pelo WinCare Suporte\"");
                                 break;
                         }
                     }
@@ -301,6 +354,40 @@ namespace OtimizadorWindows
                 bool isDown = p[0] != 0;
                 byte vk = p[1];
                 keybd_event(vk, 0, isDown ? 0u : KEYEVENTF_KEYUP, UIntPtr.Zero);
+            }
+            finally
+            {
+                if (hDesk != IntPtr.Zero) CloseDesktop(hDesk);
+            }
+        }
+
+        private void HandleSendText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            IntPtr hDesk = SwitchToInputDesktop();
+            try
+            {
+                int sz = Marshal.SizeOf(typeof(INPUT));
+                foreach (char ch in text)
+                {
+                    if (ch == '\r') continue;
+                    if (ch == '\n')
+                    {
+                        keybd_event(0x0D, 0, 0, UIntPtr.Zero);
+                        keybd_event(0x0D, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                        continue;
+                    }
+                    INPUT[] inputs = new INPUT[2];
+                    inputs[0].type = INPUT_KEYBOARD;
+                    inputs[0].u.ki.wScan = (ushort)ch;
+                    inputs[0].u.ki.dwFlags = KEYEVENTF_UNICODE;
+
+                    inputs[1].type = INPUT_KEYBOARD;
+                    inputs[1].u.ki.wScan = (ushort)ch;
+                    inputs[1].u.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+
+                    SendInput(2, inputs, sz);
+                }
             }
             finally
             {

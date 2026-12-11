@@ -185,11 +185,16 @@ namespace OtimizadorWindows
             btnRemove.Location = new Point(705, 10);
             btnRemove.Click += OnRemovePcClick;
 
+            var btnExportMobile = MakeBtn("QR Code Celular", Color.FromArgb(50, 58, 82), 165, "\uED14");
+            btnExportMobile.Location = new Point(840, 10);
+            btnExportMobile.Click += OnExportForMobileClick;
+
             bar.Controls.Add(btnConnect);
             bar.Controls.Add(btnXray);
             bar.Controls.Add(btnTemp);
             bar.Controls.Add(btnPing);
             bar.Controls.Add(btnRemove);
+            bar.Controls.Add(btnExportMobile);
 
             // Grid of PCs
             dgvPcs = new DataGridView
@@ -401,6 +406,35 @@ namespace OtimizadorWindows
             pcs.Remove(pc);
             SavePcs();
             RefreshGrid();
+        }
+
+        private void OnExportForMobileClick(object sender, EventArgs e)
+        {
+            if (pcs.Count == 0)
+            {
+                MessageBox.Show("Nenhum PC cadastrado para exportar.", "Exportar p/ Celular", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            var sb = new StringBuilder();
+            sb.Append("[");
+            for (int i = 0; i < pcs.Count; i++)
+            {
+                var pc = pcs[i];
+                if (i > 0) sb.Append(",");
+                sb.AppendFormat(
+                    "{{\"name\":\"{0}\",\"group\":\"{1}\",\"host\":\"{2}\",\"port\":{3},\"token\":\"{4}\"}}",
+                    (pc.Name ?? "").Replace("\"", ""),
+                    (pc.Clinic ?? "Geral").Replace("\"", ""),
+                    (pc.Host ?? "").Replace("\"", ""),
+                    pc.Port,
+                    (pc.Token ?? "").Replace("\"", ""));
+            }
+            sb.Append("]");
+            QrHelper.ShowQrDialog(
+                this,
+                "Exportar PCs para o Celular",
+                string.Format("Escaneie no WinCare Mobile para importar {0} PC(s)", pcs.Count),
+                sb.ToString());
         }
 
         private ClinicPcEntry GetSelectedPc()

@@ -16,10 +16,14 @@ namespace OtimizadorWindows
         FrameData = 11,
         MouseEvent = 12,
         KeyEvent = 13,
+        SendText = 14,
         RequestXray = 20,
         XrayData = 21,
         RequestTemp = 22,
-        TempData = 23
+        TempData = 23,
+        RequestCleanTemp = 24,
+        CommandResult = 25,
+        RequestReboot = 26
     }
 
     public static class RemoteProtocol

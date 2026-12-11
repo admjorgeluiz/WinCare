@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/remote_pc.dart';
 import '../services/pc_storage.dart';
 import '../services/wincare_client.dart';
 import 'diagnostics_sheet.dart';
+import 'qr_scanner_screen.dart';
 import 'remote_viewer_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -52,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _addOrEditPc({RemotePc? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final groupCtrl = TextEditingController(text: existing?.group ?? 'Geral');
     final hostCtrl = TextEditingController(text: existing?.host ?? '');
     final portCtrl = TextEditingController(text: (existing?.port ?? 54890).toString());
     final tokenCtrl = TextEditingController(text: existing?.token ?? '');
@@ -70,6 +74,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Nome amigável',
                   hintText: 'Ex: Notebook Escritório',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: groupCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Grupo / Local',
+                  hintText: 'Ex: Clínica 1',
                 ),
               ),
               const SizedBox(height: 10),
@@ -109,11 +121,13 @@ class _HomeScreenState extends State<HomeScreen> {
               if (host.isEmpty || token.isEmpty) return;
               final port = int.tryParse(portCtrl.text.trim()) ?? 54890;
               final name = nameCtrl.text.trim().isEmpty ? host : nameCtrl.text.trim();
+              final group = groupCtrl.text.trim().isEmpty ? 'Geral' : groupCtrl.text.trim();
               Navigator.pop(
                 ctx,
                 RemotePc(
                   id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
                   name: name,
+                  group: group,
                   host: host,
                   port: port,
                   token: token,
@@ -153,6 +167,100 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _importFromJsonDialog() async {
+    final ctrl = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF141923),
+        title: const Text('Importar do PC (JSON)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Cole o JSON copiado do WinCare (Copiar p/ Celular) ou do WinCare Suporte (Exportar Celular):',
+              style: TextStyle(fontSize: 12, color: Colors.white70),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                hintText: '[{"name":"PC-01","group":"Zelo","host":"100.x.y.z",...}]',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              final data = await Clipboard.getData(Clipboard.kTextPlain);
+              if (data?.text != null) ctrl.text = data!.text!;
+            },
+            child: const Text('Colar'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Importar')),
+        ],
+      ),
+    );
+
+    if (raw == null || raw.isEmpty) return;
+    await _importJsonPayload(raw);
+  }
+
+  Future<void> _scanQrAndImport() async {
+    final raw = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const QrScannerScreen()),
+    );
+    if (raw == null || raw.isEmpty) return;
+    await _importJsonPayload(raw);
+  }
+
+  Future<void> _importJsonPayload(String raw) async {
+    try {
+      final decoded = jsonDecode(raw);
+      final incoming = <RemotePc>[];
+      if (decoded is List) {
+        for (final item in decoded) {
+          if (item is Map<String, dynamic>) incoming.add(RemotePc.fromJson(item));
+        }
+      } else if (decoded is Map<String, dynamic>) {
+        incoming.add(RemotePc.fromJson(decoded));
+      }
+
+      int added = 0;
+      for (final pc in incoming) {
+        if (pc.host.isEmpty || pc.token.isEmpty) continue;
+        final exists = _pcs.any((e) => e.host == pc.host && e.port == pc.port);
+        if (!exists) {
+          _pcs.add(pc);
+          added++;
+        }
+      }
+
+      if (added > 0) {
+        setState(() {});
+        await PcStorage.save(_pcs);
+        _refreshStatuses();
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$added PC(s) importado(s) com sucesso!')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('JSON inválido. Verifique o texto copiado.')),
+        );
+      }
+    }
+  }
+
   void _connectRemote(RemotePc pc) {
     Navigator.push(
       context,
@@ -172,6 +280,16 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Escanear QR Code',
+            onPressed: _scanQrAndImport,
+            icon: const Icon(Icons.qr_code_scanner_rounded),
+          ),
+          IconButton(
+            tooltip: 'Importar PCs (JSON)',
+            onPressed: _importFromJsonDialog,
+            icon: const Icon(Icons.download_rounded),
+          ),
           IconButton(
             tooltip: 'Atualizar status',
             onPressed: _checking ? null : _refreshStatuses,

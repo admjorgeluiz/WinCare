@@ -14,7 +14,7 @@
 bin/
 obj/
 dist/
-lib/
+/lib/
 lixo/
 logs/
 packages/

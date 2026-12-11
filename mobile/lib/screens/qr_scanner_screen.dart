@@ -9,17 +9,60 @@ class QrScannerScreen extends StatefulWidget {
 }
 
 class _QrScannerScreenState extends State<QrScannerScreen> {
+  final MobileScannerController _controller = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    formats: const [BarcodeFormat.qrCode],
+  );
   bool _handled = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Escanear QR Code do WinCare'),
+        actions: [
+          IconButton(
+            tooltip: 'Lanterna',
+            icon: const Icon(Icons.flash_on_rounded),
+            onPressed: () => _controller.toggleTorch(),
+          ),
+        ],
       ),
       body: Stack(
         children: [
           MobileScanner(
+            controller: _controller,
+            errorBuilder: (context, error, child) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.videocam_off_rounded, size: 52, color: Colors.amber),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Erro ao iniciar câmera: ${error.errorCode.name}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: () => _controller.start(),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Tentar novamente'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
             onDetect: (capture) {
               if (_handled) return;
               for (final barcode in capture.barcodes) {
